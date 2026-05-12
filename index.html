@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArduPilot Copter 完整設置與調參指南</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --secondary: #0d47a1;
+      --accent: #ff6f00;
+      --success: #2e7d32;
+      --warning: #f57f17;
+      --danger: #c62828;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --text: #212121;
+      --muted: #757575;
+      --border: #e0e0e0;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:"Microsoft JhengHei","Microsoft YaHei",Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.8; }
+
+    /* NAV */
+    nav { position:sticky; top:0; z-index:100; background:var(--secondary); color:#fff; padding:0 20px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+    nav span { font-weight:700; font-size:1.1em; padding:12px 0; margin-right:10px; }
+    nav a { color:rgba(255,255,255,.85); text-decoration:none; padding:12px 10px; font-size:.85em; white-space:nowrap; }
+    nav a:hover { color:#fff; background:rgba(255,255,255,.1); border-radius:4px; }
+
+    /* HEADER */
+    header { background:linear-gradient(135deg,#0d47a1,#1a73e8,#0288d1); color:#fff; padding:60px 20px 40px; text-align:center; }
+    header h1 { font-size:2.6em; margin-bottom:12px; text-shadow:0 2px 6px rgba(0,0,0,.3); }
+    header p { font-size:1.15em; opacity:.9; max-width:700px; margin:0 auto; }
+    .badge { display:inline-block; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.4); border-radius:20px; padding:4px 14px; font-size:.85em; margin:6px 4px; }
+
+    /* LAYOUT */
+    .wrapper { max-width:1100px; margin:0 auto; padding:30px 20px; }
+
+    /* SECTION */
+    section { margin-bottom:40px; scroll-margin-top:60px; }
+    .section-header { background:linear-gradient(90deg,var(--primary),var(--secondary)); color:#fff; padding:14px 24px; border-radius:8px 8px 0 0; font-size:1.3em; font-weight:700; display:flex; align-items:center; gap:10px; }
+    .section-body { background:var(--card); border:1px solid var(--border); border-top:none; border-radius:0 0 8px 8px; padding:24px; }
+
+    h3 { color:var(--secondary); font-size:1.1em; margin:20px 0 10px; border-left:4px solid var(--primary); padding-left:10px; }
+    h4 { color:var(--accent); font-size:1em; margin:14px 0 6px; }
+    p { margin-bottom:10px; }
+    ul,ol { margin:8px 0 12px 24px; }
+    li { margin-bottom:6px; }
+
+    /* CALLOUT BOXES */
+    .note, .warn, .danger-box, .tip { border-radius:6px; padding:14px 16px; margin:14px 0; border-left:5px solid; }
+    .note { background:#e3f2fd; border-color:var(--primary); }
+    .note::before { content:"📘 注意："; font-weight:700; color:var(--primary); display:block; margin-bottom:4px; }
+    .warn { background:#fff8e1; border-color:var(--warning); }
+    .warn::before { content:"⚠️ 警告："; font-weight:700; color:var(--warning); display:block; margin-bottom:4px; }
+    .danger-box { background:#ffebee; border-color:var(--danger); }
+    .danger-box::before { content:"🚨 危險："; font-weight:700; color:var(--danger); display:block; margin-bottom:4px; }
+    .tip { background:#e8f5e9; border-color:var(--success); }
+    .tip::before { content:"💡 提示："; font-weight:700; color:var(--success); display:block; margin-bottom:4px; }
+
+    /* PARAM TABLE */
+    table { width:100%; border-collapse:collapse; margin:14px 0; font-size:.9em; }
+    thead tr { background:var(--primary); color:#fff; }
+    th, td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+    tr:nth-child(even) { background:#f5f5f5; }
+    td code { background:#e8eaf6; color:#283593; padding:2px 6px; border-radius:3px; font-size:.9em; }
+
+    /* CODE */
+    code { background:#eceff1; color:#263238; padding:2px 6px; border-radius:3px; font-family:Consolas,monospace; font-size:.9em; }
+    pre { background:#263238; color:#cfd8dc; padding:16px; border-radius:6px; overflow-x:auto; margin:12px 0; font-size:.9em; line-height:1.6; }
+
+    /* STEP CARD */
+    .step-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin:16px 0; }
+    .step-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:18px; position:relative; }
+    .step-num { position:absolute; top:-12px; left:16px; background:var(--primary); color:#fff; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.9em; }
+    .step-card h4 { color:var(--primary); margin-top:8px; }
+
+    /* FLOW */
+    .flow { display:flex; flex-wrap:wrap; gap:0; margin:16px 0; }
+    .flow-item { background:#e3f2fd; border:2px solid var(--primary); border-radius:6px; padding:8px 16px; font-size:.9em; font-weight:600; color:var(--secondary); position:relative; }
+    .flow-item::after { content:"→"; color:var(--primary); margin:0 6px; }
+    .flow-item:last-child::after { content:""; }
+
+    /* PROGRESS STEPS */
+    .checklist { list-style:none; margin:0 0 12px 0; }
+    .checklist li { display:flex; align-items:flex-start; gap:10px; padding:6px 0; border-bottom:1px solid #f0f0f0; }
+    .checklist li::before { content:"☐"; font-size:1.2em; color:var(--primary); flex-shrink:0; line-height:1.4; }
+
+    /* FOOTER */
+    footer { background:var(--secondary); color:#fff; text-align:center; padding:24px; font-size:.85em; margin-top:40px; }
+    footer a { color:rgba(255,255,255,.7); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span>✈️ Copter 調參指南</span>
+  <a href="#s0">準備工作</a>
+  <a href="#s1">機架設定</a>
+  <a href="#s2">ESC校準</a>
+  <a href="#s3">RC校準</a>
+  <a href="#s4">加速度計</a>
+  <a href="#s5">羅盤校準</a>
+  <a href="#s6">飛行模式</a>
+  <a href="#s7">故障保護</a>
+  <a href="#s8">解鎖起飛</a>
+  <a href="#s9">調參前設定</a>
+  <a href="#s10">初次調參飛行</a>
+  <a href="#s11">AutoTune</a>
+  <a href="#s12">振動排查</a>
+  <a href="#s13">參數總表</a>
+</nav>
+
+<header>
+  <h1>🚁 ArduPilot Copter 完整設置與調參指南</h1>
+  <p>從硬體已完成到首飛調參完成的全流程中文指引，涵蓋所有關鍵參數</p>
+  <div style="margin-top:16px;">
+    <span class="badge">ArduCopter 4.x</span>
+    <span class="badge">Mission Planner</span>
+    <span class="badge">中文版</span>
+    <span class="badge">含參數說明</span>
+  </div>
+</header>
+
+<div class="wrapper">
+
+  <!-- ===== OVERVIEW ===== -->
+  <section id="s0">
+    <div class="section-header">🗺️ 0. 完整流程概覽（硬體完成後）</div>
+    <div class="section-body">
+      <p>假設您已完成機架組裝、電機安裝、ESC/接收機接線，接下來需要按以下順序完成設定：</p>
+      <div class="flow">
+        <div class="flow-item">機架類型設定</div>
+        <div class="flow-item">ESC 校準</div>
+        <div class="flow-item">遙控校準</div>
+        <div class="flow-item">加速度計校準</div>
+        <div class="flow-item">羅盤校準</div>
+        <div class="flow-item">飛行模式設定</div>
+        <div class="flow-item">故障保護設定</div>
+        <div class="flow-item">調參前參數設定</div>
+        <div class="flow-item">首次調參飛行</div>
+        <div class="flow-item">AutoTune</div>
+        <div class="flow-item">完成 ✅</div>
+      </div>
+      <div class="warn">在任何飛行前，請確認螺旋槳已拆除，電池未連接（校準期間）。</div>
+      <div class="tip">Mission Planner 的 SETUP → Mandatory Hardware → Initial Parameter Setup 提供了一個便捷的初始參數設定頁面，可自動計算並設定多個關鍵參數。</div>
+    </div>
+  </section>
+
+  <!-- ===== FRAME ===== -->
+  <section id="s1">
+    <div class="section-header">🖼️ 1. 機架類型設定</div>
+    <div class="section-body">
+      <p>首先要讓飛控知道您使用的機架結構，這影響電機混控邏輯（Roll/Pitch/Yaw的輸出分配）。</p>
+
+      <h3>在 Mission Planner 中設定</h3>
+      <p>路徑：<code>Initial Setup → Mandatory Hardware → Frame Type</code></p>
+
+      <h3>相關參數</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>常見值</th></tr></thead>
+        <tbody>
+          <tr><td><code>FRAME_CLASS</code></td><td>機架類別</td><td>1=四旋翼, 2=六旋翼, 3=八旋翼, 7=三旋翼, 12=六旋翼V型</td></tr>
+          <tr><td><code>FRAME_TYPE</code></td><td>機架佈局</td><td>0=Plus(+), 1=X型, 2=V型, 3=H型, 16=CW X型</td></tr>
+        </tbody>
+      </table>
+
+      <h3>電機接線順序（以四旋翼X型為例）</h3>
+      <div class="note">電機接線順序非常重要。接線錯誤會導致飛行器急速旋轉或失控。</div>
+      <ul>
+        <li><strong>Motor 1</strong>（後右）→ Pixhawk Output 1，逆時針旋轉（CCW）</li>
+        <li><strong>Motor 2</strong>（前右）→ Pixhawk Output 2，順時針旋轉（CW）</li>
+        <li><strong>Motor 3</strong>（後左）→ Pixhawk Output 3，順時針旋轉（CW）</li>
+        <li><strong>Motor 4</strong>（前左）→ Pixhawk Output 4，逆時針旋轉（CCW）</li>
+      </ul>
+
+      <h3>驗證電機方向</h3>
+      <ul class="checklist">
+        <li>拆除所有螺旋槳</li>
+        <li>連接電池，切換到 Stabilize 模式</li>
+        <li>解鎖後緩慢給油門，觀察各電機旋轉方向</li>
+        <li>使用 Mission Planner SETUP → Optional Hardware → Motor Test 功能驗證電機編號是否正確</li>
+        <li>如旋轉方向錯誤：對調 ESC 至電機的任意兩根電源線即可反向</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== ESC ===== -->
+  <section id="s2">
+    <div class="section-header">⚡ 2. ESC 電調校準</div>
+    <div class="section-body">
+      <div class="danger-box">校準前請確認螺旋槳已拆除，飛控未通過 USB 連接電腦，且鋰電池已斷開。</div>
+
+      <h3>適用情況</h3>
+      <ul>
+        <li>模擬 ESC（PWM/OneShot）需要校準</li>
+        <li>DShot 或 CAN ESC：不需要校準，跳過此步驟</li>
+        <li>DJI Opto ESC：不支援校準，跳過此步驟</li>
+      </ul>
+
+      <h3>一鍵全部校準（推薦）</h3>
+      <div class="step-grid">
+        <div class="step-card"><div class="step-num">1</div><h4>打開遙控，油門最大</h4><p>開啟遙控發射器，將油門桿推到最高位置。</p></div>
+        <div class="step-card"><div class="step-num">2</div><h4>連接電池</h4><p>插入鋰電池，飛控的紅藍黃三色LED循環閃爍。</p></div>
+        <div class="step-card"><div class="step-num">3</div><h4>斷開再重連電池</h4><p>油門仍維持最高，斷開電池後重新連接進入 ESC 校準模式。</p></div>
+        <div class="step-card"><div class="step-num">4</div><h4>聽到電調音調後</h4><p>等待 ESC 發出樂曲音、電池格數嗶聲，再加兩聲嗶表示最大油門已記錄。</p></div>
+        <div class="step-card"><div class="step-num">5</div><h4>油門歸零</h4><p>將油門桿拉到最低，ESC 發出長嗶聲表示校準完成。</p></div>
+        <div class="step-card"><div class="step-num">6</div><h4>測試</h4><p>稍微加油門確認所有電機同時旋轉且速度一致。斷電後取下螺旋槳繼續下一步。</p></div>
+      </div>
+
+      <h3>ESC 推薦設定</h3>
+      <table>
+        <thead><tr><th>設定項目</th><th>推薦值</th></tr></thead>
+        <tbody>
+          <tr><td>制動停止 (Brake on Stop)</td><td>關閉 OFF</td></tr>
+          <tr><td>主動制動 (Active Braking)</td><td>開啟 ON</td></tr>
+          <tr><td>低壓保護 (Low Voltage Protection)</td><td>關閉 OFF</td></tr>
+          <tr><td>截止模式 (Cutoff Mode)</td><td>軟切 Soft-Cut</td></tr>
+          <tr><td>截止門檻 (Cutoff Threshold)</td><td>低 Low</td></tr>
+          <tr><td>啟動模式 (Start Mode)</td><td>正常 Normal</td></tr>
+          <tr><td>定時 (Timing)</td><td>中等 MEDIUM</td></tr>
+        </tbody>
+      </table>
+
+      <h3>ESC 相關參數</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>預設/推薦值</th></tr></thead>
+        <tbody>
+          <tr><td><code>MOT_PWM_MIN</code></td><td>ESC最小PWM輸出</td><td>1000 us</td></tr>
+          <tr><td><code>MOT_PWM_MAX</code></td><td>ESC最大PWM輸出</td><td>2000 us</td></tr>
+          <tr><td><code>MOT_PWM_TYPE</code></td><td>ESC協議類型</td><td>0=標準PWM, 4=DShot150, 5=DShot300, 6=DShot600</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== RC ===== -->
+  <section id="s3">
+    <div class="section-header">📡 3. 遙控器 (RC) 校準</div>
+    <div class="section-body">
+      <div class="warn">請在電池斷開的情況下進行遙控校準，避免誤觸油門解鎖。</div>
+
+      <h3>標準頻道映射（Copter 預設）</h3>
+      <table>
+        <thead><tr><th>頻道</th><th>功能</th><th>桿位方向</th></tr></thead>
+        <tbody>
+          <tr><td>CH1</td><td>橫滾 Roll</td><td>與桿同向</td></tr>
+          <tr><td>CH2</td><td>俯仰 Pitch</td><td>與桿<strong>反向</strong></td></tr>
+          <tr><td>CH3</td><td>油門 Throttle</td><td>與桿同向</td></tr>
+          <tr><td>CH4</td><td>偏航 Yaw</td><td>與桿同向</td></tr>
+          <tr><td>CH5</td><td>飛行模式切換</td><td>3或6段開關</td></tr>
+          <tr><td>CH6</td><td>（可選）調參旋鈕 In-flight Tuning</td><td>旋鈕</td></tr>
+          <tr><td>CH7~12</td><td>（可選）輔助功能開關</td><td>—</td></tr>
+        </tbody>
+      </table>
+
+      <h3>校準步驟</h3>
+      <p>路徑：<code>Initial Setup → Mandatory Hardware → Radio Calibration</code></p>
+      <ol>
+        <li>確認遙控已開啟，微調桿置中，電池已斷開</li>
+        <li>點擊 <strong>Calibrate Radio</strong></li>
+        <li>移動所有搖桿、旋鈕和開關到極限位置</li>
+        <li>點擊 <strong>Click when Done</strong></li>
+        <li>油門歸零，搖桿置中，點擊確認</li>
+        <li>正常值：最小值約 1100，最大值約 1900</li>
+      </ol>
+
+      <h3>重要相關參數</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td><code>RC1_MIN / RC1_MAX</code></td><td>橫滾頻道最小/最大PWM（約1100/1900）</td></tr>
+          <tr><td><code>RC2_MIN / RC2_MAX</code></td><td>俯仰頻道最小/最大PWM（約1100/1900）</td></tr>
+          <tr><td><code>RC3_MIN / RC3_MAX</code></td><td>油門頻道最小/最大PWM（約1100/1900）</td></tr>
+          <tr><td><code>RC4_MIN / RC4_MAX</code></td><td>偏航頻道最小/最大PWM（約1100/1900）</td></tr>
+          <tr><td><code>FLTMODE_CH</code></td><td>飛行模式切換頻道，預設=5</td></tr>
+          <tr><td><code>RC1_REVERSED</code> 等</td><td>設為1可反轉對應頻道輸入方向</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== ACCEL ===== -->
+  <section id="s4">
+    <div class="section-header">📐 4. 加速度計校準</div>
+    <div class="section-body">
+      <div class="note">加速度計校準為必須步驟，且必須在飛控未解鎖時進行。</div>
+
+      <h3>校準前準備</h3>
+      <ul>
+        <li>若飛控安裝方向非標準（箭頭不朝前），請先正確設定 <code>AHRS_ORIENTATION</code> 參數</li>
+        <li>路徑：<code>Setup → Mandatory Hardware → Accel Calibration</code></li>
+      </ul>
+
+      <h3>六面校準步驟</h3>
+      <p>點擊 <strong>Calibrate Accel</strong> 後，依指示將飛控擺放在以下六個姿態，每個姿態按任意鍵確認：</p>
+      <table>
+        <thead><tr><th>步驟</th><th>姿態說明</th><th>注意</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>水平放置（LEVEL）</td><td>最重要！決定飛行時的水平基準</td></tr>
+          <tr><td>2</td><td>右側朝下</td><td>保持靜止最重要，角度可以±20度</td></tr>
+          <tr><td>3</td><td>左側朝下</td><td>同上</td></tr>
+          <tr><td>4</td><td>機頭朝下</td><td>同上</td></tr>
+          <tr><td>5</td><td>機尾朝下（機頭朝上）</td><td>同上</td></tr>
+          <tr><td>6</td><td>倒置（背部朝下）</td><td>同上</td></tr>
+        </tbody>
+      </table>
+
+      <div class="tip">裝機後可使用 <strong>Calibrate Level</strong> 按鈕重新校正水平面（前提是先完成六面校準），最多可修正10度誤差。</div>
+    </div>
+  </section>
+
+  <!-- ===== COMPASS ===== -->
+  <section id="s5">
+    <div class="section-header">🧭 5. 羅盤校準</div>
+    <div class="section-body">
+      <div class="warn">校準羅盤時需要良好的 3D GPS 定位鎖定。請在戶外進行校準，並遠離金屬物品、電腦、手機、電源等磁性干擾源。</div>
+
+      <h3>校準方法（板載校準 Onboard Calibration）</h3>
+      <p>路徑：<code>Setup → Mandatory Hardware → Compass</code></p>
+      <ol>
+        <li>點擊 <strong>Onboard Mag Calibration → Start</strong></li>
+        <li>將飛行器拿在手中，旋轉使所有六個面（前、後、左、右、上、下）都朝向地面幾秒鐘</li>
+        <li>建議每個方向做完整的360度旋轉</li>
+        <li>綠色進度條持續延伸直到完成</li>
+        <li>成功後飛控發出三聲上升音調，並提示重新啟動</li>
+        <li>重新啟動飛控</li>
+      </ol>
+
+      <h3>校準失敗處理</h3>
+      <ul>
+        <li>更換到更遠離磁性干擾的地點重試</li>
+        <li>降低 <code>Fitness</code> 精度要求（Mission Planner下拉菜單）</li>
+        <li>將 <code>COMPASS_OFFS_MAX</code> 從 850 提高到 2000 甚至 3000</li>
+        <li>多個羅盤中某個無法校準時，考慮停用該羅盤</li>
+      </ul>
+
+      <h3>相關重要參數</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td><code>COMPASS_USE</code></td><td>啟用/停用第1個羅盤（1=啟用）</td></tr>
+          <tr><td><code>COMPASS_USE2</code></td><td>啟用/停用第2個羅盤（1=啟用）</td></tr>
+          <tr><td><code>COMPASS_ORIENT</code></td><td>外置羅盤方向設定（0=正常，詳見文件）</td></tr>
+          <tr><td><code>COMPASS_OFFS_MAX</code></td><td>羅盤偏移最大值（預設850）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== FLIGHT MODES ===== -->
+  <section id="s6">
+    <div class="section-header">🎮 6. 飛行模式設定</div>
+    <div class="section-body">
+      <p>路徑：<code>Initial Setup → Mandatory Hardware → Flight Modes</code></p>
+      <p>建議新手按以下順序熟悉各模式：</p>
+
+      <h3>新手建議模式設定順序</h3>
+      <table>
+        <thead><tr><th>模式</th><th>中文名稱</th><th>說明</th><th>需要GPS</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Stabilize</strong></td><td>自穩模式</td><td>自動保持水平，油門需手動控制高度，最基礎模式，首飛必用</td><td>否</td></tr>
+          <tr><td><strong>Alt Hold</strong></td><td>定高模式</td><td>自動維持高度，油門中位=保持高度，需氣壓計</td><td>否</td></tr>
+          <tr><td><strong>Loiter</strong></td><td>定點懸停</td><td>GPS定點定高，鬆桿自動懸停</td><td>✅ 是</td></tr>
+          <tr><td><strong>RTL</strong></td><td>返航</td><td>自動飛回起飛點並降落</td><td>✅ 是</td></tr>
+          <tr><td><strong>Auto</strong></td><td>自動模式</td><td>執行預設航點任務</td><td>✅ 是</td></tr>
+          <tr><td><strong>AltHold</strong></td><td>定高</td><td>AutoTune 的前提模式</td><td>否</td></tr>
+          <tr><td><strong>AutoTune</strong></td><td>自動調參</td><td>自動調整 PID 參數</td><td>✅ 是</td></tr>
+        </tbody>
+      </table>
+
+      <h3>典型6段開關設定範例</h3>
+      <table>
+        <thead><tr><th>開關位置</th><th>建議模式</th></tr></thead>
+        <tbody>
+          <tr><td>位置 1</td><td>Stabilize</td></tr>
+          <tr><td>位置 2</td><td>Alt Hold</td></tr>
+          <tr><td>位置 3</td><td>Loiter</td></tr>
+          <tr><td>位置 4</td><td>Auto</td></tr>
+          <tr><td>位置 5</td><td>RTL</td></tr>
+          <tr><td>位置 6</td><td>Land</td></tr>
+        </tbody>
+      </table>
+
+      <h3>輔助功能開關（建議設定）</h3>
+      <table>
+        <thead><tr><th>功能</th><th>RCx_OPTION 值</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td>Motor Emergency Stop</td><td>31</td><td>緊急停止電機，強烈建議設定</td></tr>
+          <tr><td>AutoTune</td><td>17</td><td>開/關 AutoTune</td></tr>
+          <tr><td>Arm/Disarm</td><td>153 或 154</td><td>用開關解鎖/上鎖</td></tr>
+          <tr><td>Loiter / Stabilize</td><td>通過飛行模式開關設定</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== FAILSAFE ===== -->
+  <section id="s7">
+    <div class="section-header">🛡️ 7. 故障保護 (Failsafe) 設定</div>
+    <div class="section-body">
+      <h3>7.1 遙控失控保護 (Radio Failsafe)</h3>
+      <p>路徑：<code>Initial Setup → Mandatory Hardware → Failsafe</code></p>
+
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>FS_THR_ENABLE</code></td><td>遙控失控保護動作</td><td>1=RTL, 3=Land, 4=SmartRTL or RTL</td></tr>
+          <tr><td><code>FS_THR_VALUE</code></td><td>觸發失控的油門PWM閾值</td><td>比油門最低值低10但高於910</td></tr>
+          <tr><td><code>RC_FS_TIMEOUT</code></td><td>信號丟失多久後觸發（秒）</td><td>1 秒（預設）</td></tr>
+          <tr><td><code>FS_OPTIONS</code></td><td>失控保護附加選項（位元遮罩）</td><td>根據需求設定</td></tr>
+        </tbody>
+      </table>
+
+      <h3>接收機設定方式</h3>
+      <ul>
+        <li><strong>無信號法（推薦）：</strong>遙控信號丟失時接收機停止輸出（現代FrSky接收機預設行為）</li>
+        <li><strong>低油門法：</strong>信號丟失時將CH3拉到低於正常最低值（如990us），適合老式接收機</li>
+      </ul>
+
+      <h3>7.2 電池故障保護</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>BATT_LOW_VOLT</code></td><td>電池低電壓警告閾值</td><td>3.5V × 電池節數</td></tr>
+          <tr><td><code>BATT_CRT_VOLT</code></td><td>電池嚴重低電壓閾值</td><td>3.3V × 電池節數</td></tr>
+          <tr><td><code>BATT_FS_LOW_ACT</code></td><td>低電壓觸發動作</td><td>2=RTL</td></tr>
+          <tr><td><code>BATT_FS_CRT_ACT</code></td><td>嚴重低電壓觸發動作</td><td>1=Land</td></tr>
+          <tr><td><code>BATT_ARM_VOLT</code></td><td>解鎖所需最低電壓</td><td>根據電池設定</td></tr>
+        </tbody>
+      </table>
+
+      <h3>測試遙控故障保護</h3>
+      <ul class="checklist">
+        <li>連接 Mission Planner，關閉遙控發射器，確認飛行模式切換到 RTL/Land</li>
+        <li>Stabilize 模式，解鎖，油門最低，關閉遙控 → 電機應立即停止旋轉並解鎖</li>
+        <li>Stabilize 模式，解鎖，油門中位，關閉遙控 → 飛行模式應切換到 RTL 或 Land</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== ARMING ===== -->
+  <section id="s8">
+    <div class="section-header">🔓 8. 解鎖、起飛與降落</div>
+    <div class="section-body">
+      <h3>解鎖前檢查清單</h3>
+      <ul class="checklist">
+        <li>開啟遙控發射器</li>
+        <li>連接鋰電池，等待陀螺儀校準完成（紅藍燈閃爍停止）</li>
+        <li>等待 Pre-arm 安全檢查通過（LED不閃黃燈）</li>
+        <li>確認飛行模式為 Stabilize / AltHold / Loiter 等可解鎖模式</li>
+        <li>如有安全按鈕，按壓至 LED 變為紅色常亮</li>
+        <li>若需GPS定點，等待 LED 綠燈閃爍（GPS已鎖定）</li>
+      </ul>
+
+      <h3>解鎖方式</h3>
+     </ul>
+
+      <h3>解鎖方式</h3>
+      <ul>
+        <li><strong>搖桿解鎖：</strong>油門最低 + 偏航右打，保持 5 秒 → LED 常亮，電機開始旋轉</li>
+        <li><strong>開關解鎖：</strong>設定 <code>RCx_OPTION = 153 或 154</code> 使用輔助開關解鎖</li>
+      </ul>
+
+      <div class="warn">解鎖後如果 15 秒內油門保持最低，電機將自動上鎖。</div>
+
+      <h3>上鎖方式</h3>
+      <ul>
+        <li>切換到 Stabilize/AltHold/Loiter 模式</li>
+        <li>油門最低 + 偏航左打，保持 2 秒</li>
+        <li>LED 開始閃爍即表示已上鎖</li>
+      </ul>
+
+      <h3>Pre-arm 安全檢查常見錯誤與解決</h3>
+      <table>
+        <thead><tr><th>錯誤訊息</th><th>原因</th><th>解決方法</th></tr></thead>
+        <tbody>
+          <tr><td>RC not calibrated</td><td>未完成遙控校準</td><td>重新執行遙控校準</td></tr>
+          <tr><td>3D Accel calibration needed</td><td>未完成加速度計校準</td><td>執行加速度計六面校準</td></tr>
+          <tr><td>Compass not calibrated</td><td>未完成羅盤校準</td><td>執行羅盤校準</td></tr>
+          <tr><td>GPS: Bad fix</td><td>GPS未鎖定</td><td>移至戶外空曠處等待GPS鎖定</td></tr>
+          <tr><td>EKF compass variance</td><td>羅盤方向異常</td><td>遠離磁性干擾，重新校準羅盤</td></tr>
+          <tr><td>Hardware safety switch</td><td>安全按鈕未按下</td><td>按壓飛控安全按鈕至紅色常亮</td></tr>
+          <tr><td>Battery below minimum arming voltage</td><td>電池電壓過低</td><td>充電或調整 BATT_ARM_VOLT</td></tr>
+          <tr><td>Gyros not healthy</td><td>陀螺儀異常</td><td>重新啟動飛控，保持靜止</td></tr>
+          <tr><td>Compasses inconsistent</td><td>內外羅盤方向不一致</td><td>確認 COMPASS_ORIENT 設定正確</td></tr>
+          <tr><td>EKF altitude is bad</td><td>EKF高度估計異常</td><td>等待或重新啟動飛控</td></tr>
+          <tr><td>High GPS HDOP</td><td>GPS精度不足</td><td>等待或換到視野更開闊的地點</td></tr>
+          <tr><td>Check ANGLE_MAX</td><td>最大傾斜角設定過高</td><td>將 ATC_ANGLE_MAX 降低至 80 以下</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== PRE-TUNING PARAMS ===== -->
+  <section id="s9">
+    <div class="section-header">🔧 9. 調參前的關鍵參數設定</div>
+    <div class="section-body">
+      <p>這是調參過程中最關鍵的一步。正確設定這些參數能確保第一次飛行安全，並讓自動調參（AutoTune）取得最好的結果。</p>
+      <div class="tip">Mission Planner 路徑：<code>SETUP → Mandatory Hardware → Initial Parameter Setup</code>，提供自動計算和設定以下大多數參數的工具。</div>
+
+      <h3>9.1 電池補償設定（線性化推力曲線）</h3>
+      <p>使推力輸出與油門指令成線性關係，這對調參質量至關重要。</p>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>設定方式</th></tr></thead>
+        <tbody>
+          <tr><td><code>MOT_BAT_VOLT_MAX</code></td><td>電池最大電壓</td><td>4.2V × 電池節數（例：4S = 16.8V）</td></tr>
+          <tr><td><code>MOT_BAT_VOLT_MIN</code></td><td>電池最小電壓</td><td>3.3V × 電池節數（例：4S = 13.2V）</td></tr>
+          <tr><td><code>MOT_OPTIONS</code></td><td>電機選項</td><td>0（預設，使用補償後電壓）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>9.2 推力指數設定（MOT_THST_EXPO）</h3>
+      <p>補償電機/螺旋槳的非線性推力特性。此值最好通過推力計測量獲得，以下為估算值：</p>
+      <table>
+        <thead><tr><th>螺旋槳尺寸</th><th>MOT_THST_EXPO 建議值</th></tr></thead>
+        <tbody>
+          <tr><td>5 英吋</td><td>0.55</td></tr>
+          <tr><td>7 英吋</td><td>0.60</td></tr>
+          <tr><td>10 英吋</td><td>0.65</td></tr>
+          <tr><td>13 英吋</td><td>0.70</td></tr>
+          <tr><td>15 英吋</td><td>0.72</td></tr>
+          <tr><td>20 英吋或更大</td><td>0.75</td></tr>
+        </tbody>
+      </table>
+
+      <h3>9.3 電機輸出範圍設定</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>MOT_SPIN_ARM</code></td><td>解鎖後電機怠速油門比例</td><td>使用電機測試功能確定能穩定啟動的最低值（約0.10~0.15）</td></tr>
+          <tr><td><code>MOT_SPIN_MIN</code></td><td>最小推力時的電機油門比例</td><td>通過電機測試數據確定（預設通常適用）</td></tr>
+          <tr><td><code>MOT_SPIN_MAX</code></td><td>最大油門比例</td><td>0.95</td></tr>
+          <tr><td><code>MOT_THST_HOVER</code></td><td>懸停推力估計值</td><td>0.25 或低於預期懸停油門（偏低更安全）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>9.4 PID 控制器初始設定</h3>
+      <p>以下設定將 PID 加速度和濾波器設定到適合您飛行器的範圍。</p>
+
+      <h4>INS 慣性導航系統濾波器</h4>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>INS_ACCEL_FILTER</code></td><td>加速度計低通濾波頻率</td><td>10 Hz</td></tr>
+          <tr><td><code>INS_GYRO_FILTER</code></td><td>陀螺儀低通濾波頻率</td><td>5" prop=80Hz, 10" prop=40Hz, 20" prop=20Hz</td></tr>
+        </tbody>
+      </table>
+
+      <h4>ATC 姿態控制最大加速度</h4>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值（按槳葉尺寸）</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_ACC_P_MAX</code></td><td>俯仰軸最大加速度（cdeg/s²）</td><td>10"=110000, 20"=50000, 30"=20000</td></tr>
+          <tr><td><code>ATC_ACC_R_MAX</code></td><td>橫滾軸最大加速度（cdeg/s²）</td><td>10"=110000, 20"=50000, 30"=20000</td></tr>
+          <tr><td><code>ATC_ACC_Y_MAX</code></td><td>偏航軸最大加速度（cdeg/s²）</td><td>10"=20000, 20"=10000, 30"=9000</td></tr>
+        </tbody>
+      </table>
+
+      <h4>ATC Rate PID 濾波器設定</h4>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_RAT_PIT_FLTD</code></td><td>俯仰速率D項濾波器</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_PIT_FLTT</code></td><td>俯仰速率目標濾波器</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_RLL_FLTD</code></td><td>橫滾速率D項濾波器</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_RLL_FLTT</code></td><td>橫滾速率目標濾波器</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_YAW_FLTE</code></td><td>偏航速率誤差濾波器</td><td>2 Hz</td></tr>
+          <tr><td><code>ATC_RAT_YAW_FLTT</code></td><td>偏航速率目標濾波器</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+        </tbody>
+      </table>
+
+      <h4>首次飛行安全參數</h4>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>首飛建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_THR_MIX_MAN</code></td><td>手動飛行時姿態與油門混合比例</td><td>0.1（首飛安全值）</td></tr>
+          <tr><td><code>MOT_THST_HOVER</code></td><td>懸停推力估計</td><td>0.25 或更低</td></tr>
+          <tr><td><code>MOT_HOVER_LEARN</code></td><td>自動學習懸停油門</td><td>2（自動學習並保存）</td></tr>
+        </tbody>
+      </table>
+
+      <div class="note">
+        <strong>INS_GYRO_FILTER 計算範例（10吋槳）：</strong><br>
+        INS_GYRO_FILTER = 40 Hz<br>
+        ATC_RAT_PIT_FLTD = 40 ÷ 2 = <strong>20 Hz</strong><br>
+        ATC_RAT_PIT_FLTT = 40 ÷ 2 = <strong>20 Hz</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FIRST FLIGHT ===== -->
+  <section id="s10">
+    <div class="section-header">🛫 10. 首次調參飛行流程</div>
+    <div class="section-body">
+      <div class="danger-box">首次起飛是多旋翼飛行器最危險的時刻。請確保所有旁觀者保持安全距離，飛手站在安全位置，並事先練習緊急解鎖程序。</div>
+
+      <h3>10.1 飛行前最終確認</h3>
+      <ul class="checklist">
+        <li>電機方向和編號已確認正確（無螺旋槳狀態測試）</li>
+        <li>MOT_SPIN_ARM 設定高到足以讓電機可靠啟動</li>
+        <li>MOT_SPIN_MIN 設定高到足以提供最低推力</li>
+        <li>已設定緊急停止電機開關（RCx_OPTION = 31）並測試</li>
+        <li>已使用遙控校準（Radio Calibration）</li>
+        <li>在弱風、晴朗、溫度15~25°C的天氣中飛行</li>
+        <li>在模擬器中練習 Stabilize 模式操作，能自信地起飛和降落</li>
+        <li>螺旋槳已安裝且固定牢固</li>
+        <li>所有接線已確認，無鬆動</li>
+      </ul>
+
+      <h3>10.2 第一次起飛程序</h3>
+      <div class="step-grid">
+        <div class="step-card"><div class="step-num">1</div><h4>切換到 Stabilize 模式</h4><p>確保飛行模式開關在 Stabilize 位置。</p></div>
+        <div class="step-card"><div class="step-num">2</div><h4>解鎖</h4><p>油門最低 + 偏航右打 5 秒解鎖，確認 LED 常亮。</p></div>
+        <div class="step-card"><div class="step-num">3</div><h4>立刻測試上鎖</h4><p>立刻重新上鎖，確認緊急上鎖程序正確無誤。</p></div>
+        <div class="step-card"><div class="step-num">4</div><h4>緩慢增加油門</h4><p>重新解鎖，緩慢推油門，觀察是否有振蕩跡象（聲音或視覺）。</p></div>
+        <div class="step-card"><div class="step-num">5</div><h4>輕輕離地後立刻降落</h4><p>剛離地即立刻輕柔放下，觀察飛行器反應，分析是否需要調整。</p></div>
+        <div class="step-card"><div class="step-num">6</div><h4>懸停測試</h4><p>確認無問題後，升至約1m高度，施加小幅度（5度）橫滾和俯仰輸入，觀察響應。</p></div>
+      </div>
+
+      <h3>10.3 出現振蕩時的處理</h3>
+      <div class="danger-box">若起飛後立即出現振蕩，立刻降落並上鎖！</div>
+      <p>降落後，將以下所有參數同時降低 <strong>50%</strong>：</p>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_RAT_PIT_P</code></td><td>俯仰速率 P 增益</td></tr>
+          <tr><td><code>ATC_RAT_PIT_I</code></td><td>俯仰速率 I 增益</td></tr>
+          <tr><td><code>ATC_RAT_PIT_D</code></td><td>俯仰速率 D 增益</td></tr>
+          <tr><td><code>ATC_RAT_RLL_P</code></td><td>橫滾速率 P 增益</td></tr>
+          <tr><td><code>ATC_RAT_RLL_I</code></td><td>橫滾速率 I 增益</td></tr>
+          <tr><td><code>ATC_RAT_RLL_D</code></td><td>橫滾速率 D 增益</td></tr>
+        </tbody>
+      </table>
+      <p>重複此過程，直到飛行器能夠在視覺和聽覺上都無振蕩地懸停。</p>
+
+      <div class="note">在此階段，飛行器對大幅輸入的響應可能非常遲鈍，飛手應盡量減少搖桿輸入以避免墜機。</div>
+
+      <h3>10.4 AltHold（定高）模式測試</h3>
+      <ol>
+        <li>確認 <code>MOT_HOVER_LEARN = 2</code>（允許自動學習懸停油門）</li>
+        <li>在 Stabilize 模式下起飛至約 5m 高度</li>
+        <li>切換到 AltHold，準備隨時切換回 Stabilize</li>
+        <li>懸停至少 30 秒，讓飛控學習正確的懸停油門值（MOT_THST_HOVER 會自動更新）</li>
+        <li>降落上鎖</li>
+        <li>設定以下高度控制參數（以當前 MOT_THST_HOVER 值為基準）：</li>
+      </ol>
+      <table>
+        <thead><tr><th>參數</th><th>設定值</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td><code>PSC_D_ACC_I</code></td><td>0.2 × MOT_THST_HOVER</td><td>垂直加速度 I 增益（Copter 4.6+）</td></tr>
+          <tr><td><code>PSC_D_ACC_P</code></td><td>0.1 × MOT_THST_HOVER</td><td>垂直加速度 P 增益（Copter 4.6+）</td></tr>
+        </tbody>
+      </table>
+      <div class="note">若使用 Copter 4.6 或更舊版本，參數名稱不同：<code>PSC_ACCZ_I = 2 × MOT_THST_HOVER</code>，<code>PSC_ACCZ_P = MOT_THST_HOVER</code></div>
+
+      <h3>10.5 設定諧波陷波濾波器（Harmonic Notch Filter）</h3>
+      <p>穩定懸停後，下一步是設置陷波濾波器，以去除進入PID控制器的噪聲，這對獲得好的調參結果至關重要。</p>
+      <ol>
+        <li>設定 <code>INS_LOG_BAT_MASK = 1</code> 啟用 FFT 記錄</li>
+        <li>在無操作輸入的情況下懸停至少 30 秒</li>
+        <li>下載 DataFlash 日誌</li>
+        <li>使用 Mission Planner 或 ArduPilot WebTools 分析 FFT，找出噪聲峰值頻率</li>
+        <li>根據結果設定動態諧波陷波濾波器</li>
+      </ol>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>典型值</th></tr></thead>
+        <tbody>
+          <tr><td><code>INS_HNTCH_ENABLE</code></td><td>啟用諧波陷波濾波器</td><td>1（啟用）</td></tr>
+          <tr><td><code>INS_HNTCH_MODE</code></td><td>頻率追蹤模式</td><td>1=油門追蹤, 3=RPM感測器, 4=ESC遙測</td></tr>
+          <tr><td><code>INS_HNTCH_FREQ</code></td><td>陷波基本頻率 (Hz)</td><td>根據FFT分析結果設定（通常=電機轉速Hz）</td></tr>
+          <tr><td><code>INS_HNTCH_BW</code></td><td>陷波濾波器帶寬</td><td>INS_HNTCH_FREQ ÷ 2</td></tr>
+          <tr><td><code>INS_HNTCH_ATT</code></td><td>陷波衰減量 (dB)</td><td>40（預設）</td></tr>
+          <tr><td><code>INS_HNTCH_HMNCS</code></td><td>要過濾的諧波倍數</td><td>1（基頻），3（基頻+2倍頻），5（基+2+3倍）</td></tr>
+        </tbody>
+      </table>
+      <div class="tip">良好的陷波濾波設定能大幅提升調參質量。請參閱 ArduPilot 官方文件「Managing Gyro Noise with the Dynamic Harmonic Notch Filters」獲取詳細說明。</div>
+    </div>
+  </section>
+
+  <!-- ===== AUTOTUNE ===== -->
+  <section id="s11">
+    <div class="section-header">🤖 11. AutoTune 自動調參</div>
+    <div class="section-body">
+      <div class="warn">AutoTune 不保證一定能獲得好的調參結果，有時可能導致飛行器失控墜機。請務必先完成第 9、10 步的手動基礎調參，並設定好陷波濾波器後才嘗試 AutoTune。</div>
+
+      <h3>11.1 AutoTune 前提條件</h3>
+      <ul class="checklist">
+        <li>飛行器已能在 AltHold 模式下穩定飛行（無振蕩）</li>
+        <li>已完成諧波陷波濾波器設定（INS_HNTCH_ENABLE = 1）</li>
+        <li>電池電壓補償已設定（MOT_BAT_VOLT_MAX/MIN）</li>
+        <li>推力指數已設定（MOT_THST_EXPO）</li>
+        <li>已設定 AltHold 飛行模式開關</li>
+        <li>已設定 AutoTune 輔助開關（RCx_OPTION = 17）</li>
+        <li>移除雲台或任何可能在飛行中晃動的部件</li>
+        <li>選擇無風、空曠的天氣和場地</li>
+      </ul>
+
+      <h3>11.2 AutoTune 預設參數</h3>
+      <table>
+        <thead><tr><th>參數</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>AUTOTUNE_AXES</code></td><td>要調整的軸（位元遮罩）</td><td>1=橫滾, 2=俯仰, 4=偏航, 8=偏航D項。加總可多軸同時調（7=橫滾+俯仰+偏航）</td></tr>
+          <tr><td><code>AUTOTUNE_AGGR</code></td><td>調參積極性</td><td>0.1（積極）, 0.075（中等）, 0.05（保守）。建議從 0.1 開始</td></tr>
+          <tr><td><code>AUTOTUNE_MIN_D</code></td><td>D 增益最小值</td><td>0.001（預設）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>11.3 大型飛行器額外設定</h3>
+      <p>螺旋槳直徑 ≥ 13 英吋（33cm）的飛行器，調參前請降低速率濾波器：</p>
+      <table>
+        <thead><tr><th>參數</th><th>大型飛行器設定值</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_RAT_RLL_FLTT</code></td><td>10 Hz</td></tr>
+          <tr><td><code>ATC_RAT_RLL_FLTD</code></td><td>10 Hz</td></tr>
+          <tr><td><code>ATC_RAT_PIT_FLTT</code></td><td>10 Hz</td></tr>
+          <tr><td><code>ATC_RAT_PIT_FLTD</code></td><td>10 Hz</td></tr>
+        </tbody>
+      </table>
+
+      <h3>11.4 執行 AutoTune 步驟</h3>
+      <div class="step-grid">
+        <div class="step-card"><div class="step-num">1</div><h4>起飛切換到 AltHold</h4><p>在舒適高度（3~5m）切換到 AltHold，面向飛行器，使其調參抖動方向與風向成 90 度。</p></div>
+        <div class="step-card"><div class="step-num">2</div><h4>啟動 AutoTune</h4><p>將 AutoTune 輔助開關撥到高位，飛行器開始每次約 20 度的左右/前後抖動。</p></div>
+        <div class="step-card"><div class="step-num">3</div><h4>監視飛行器</h4><p>若飛行器漂移，用搖桿輕柔地重新定位，鬆桿後 AutoTune 繼續從停止處進行。</p></div>
+        <div class="step-card"><div class="step-num">4</div><h4>等待完成</h4><p>AutoTune 完成後飛行器恢復原有 PID 增益。關閉輔助開關再重新開啟以測試新增益。</p></div>
+        <div class="step-card"><div class="step-num">5</div><h4>保存增益</h4><p>若對新增益滿意，保持輔助開關在高位，降落並上鎖即可永久保存新 PID 增益。</p></div>
+        <div class="step-card"><div class="step-num">6</div><h4>不滿意則還原</h4><p>若不滿意，在 AutoTune 輔助開關低位時上鎖，新增益不會被保存。</p></div>
+      </div>
+
+      <h3>11.5 AutoTune 後的微調</h3>
+      <table>
+        <thead><tr><th>問題描述</th><th>解決方案</th></tr></thead>
+        <tbody>
+          <tr><td>飛行器在 Stabilize/AltHold 模式下感覺「過於敏感」</td><td>增加 <code>ATC_INPUT_TC</code> 到 0.25，或降低 AUTOTUNE_AGGR 重新調參</td></tr>
+          <tr><td>飛行器反應「遲鈍、鬆軟」</td><td>增加 AUTOTUNE_AGGR（最高 0.10）重新調參</td></tr>
+          <tr><td>AutoTune 後 ANG_P 值過高（>10）</td><td>將 ATC_ANG_PIT_P 和 ATC_ANG_RLL_P 降低到 6，ATC_ANG_YAW_P 降低到 6</td></tr>
+          <tr><td>AutoTune 未能開始（飛行器不抖動）</td><td>將 RC1_DZ, RC2_DZ, RC3_DZ, RC4_DZ 增加到 50，確保搖桿精確置中</td></tr>
+          <tr><td>AutoTune 失敗</td><td>需要手動調參。檢查 MOT_THST_EXPO, 框架剛性, 振動水平</td></tr>
+        </tbody>
+      </table>
+
+      <h3>11.6 AutoTune 更新的參數列表</h3>
+      <p>成功完成 AutoTune 後，以下參數會被更新：</p>
+      <table>
+        <thead><tr><th>軸</th><th>更新的參數</th></tr></thead>
+        <tbody>
+          <tr><td>橫滾 Roll</td><td>ATC_ANG_RLL_P, ATC_RAT_RLL_P, ATC_RAT_RLL_I, ATC_RAT_RLL_D, ATC_ACC_R_MAX</td></tr>
+          <tr><td>俯仰 Pitch</td><td>ATC_ANG_PIT_P, ATC_RAT_PIT_P, ATC_RAT_PIT_I, ATC_RAT_PIT_D, ATC_ACC_P_MAX</td></tr>
+          <tr><td>偏航 Yaw</td><td>ATC_ANG_YAW_P, ATC_RAT_YAW_P, ATC_RAT_YAW_I, ATC_RAT_YAW_D, ATC_ACC_Y_MAX</td></tr>
+          <tr><td>其他</td><td>ATC_RAT_YAW_FLTT, ATC_RAT_YAW_FLTE, ATC_RATE_FF_ENAB</td></tr>
+        </tbody>
+      </table>
+
+      <h3>11.7 AutoTune 完成後的建議調整</h3>
+      <table>
+        <thead><tr><th>參數</th><th>AutoTune後建議值</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_THR_MIX_MAX</code></td><td>0.9（預設0.5）</td><td>增加姿態控制對油門的優先度，減少快速前飛後俯仰過衝</td></tr>
+          <tr><td><code>ATC_RAT_YAW_P</code></td><td>若AutoTune結果>1，降低至0.5</td><td>偏航可能不需要很高的P增益</td></tr>
+          <tr><td><code>ATC_RAT_YAW_I</code></td><td>ATC_RAT_YAW_P × 0.1</td><td>偏航I增益通常為P的1/10</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== VIBRATION ===== -->
+  <section id="s12">
+    <div class="section-header">📳 12. 振動測量與排查</div>
+    <div class="section-body">
+      <p>過高的振動是影響飛行性能和調參質量的主要因素，尤其影響需要精確定位的模式（AltHold, Loiter, Auto 等）。</p>
+
+      <h3>振動容許標準</h3>
+      <table>
+        <thead><tr><th>振動等級（m/s²）</th><th>狀態評估</th></tr></thead>
+        <tbody>
+          <tr><td>< 15 m/s²</td><td>✅ 優秀，理想狀態</td></tr>
+          <tr><td>15 ~ 30 m/s²</td><td>✅ 可接受</td></tr>
+          <tr><td>30 ~ 60 m/s²</td><td>⚠️ 可能有問題，建議改善</td></tr>
+          <tr><td>> 60 m/s²</td><td>🚨 幾乎肯定有定高/定點問題，必須修復</td></tr>
+        </tbody>
+      </table>
+
+      <h3>即時查看振動</h3>
+      <p>在 Mission Planner 的 HUD 上點擊 <strong>"Vibe"</strong> 可即時顯示三軸振動數值。</p>
+
+      <h3>日誌分析振動</h3>
+      <ol>
+        <li>飛行至少幾分鐘（不只懸停）</li>
+        <li>下載 DataFlash 日誌</li>
+        <li>使用 Mission Planner 日誌查看器，繪製 <strong>VIBE.VibeX, VibeY, VibeZ</strong> 的圖表</li>
+        <li>檢查 <strong>Clip0, Clip1, Clip2</strong> 值：理想為0，偶發少量（<100）可接受，持續增加表示嚴重問題</li>
+      </ol>
+
+      <h3>依軸向振動診斷問題</h3>
+      <table>
+        <thead><tr><th>高振動軸</th><th>可能原因</th><th>解決方法</th></tr></thead>
+        <tbody>
+          <tr><td>X 和 Y 都高</td><td>電機軸承磨損、螺旋槳動平衡差、整體減振不足</td><td>更換電機或螺旋槳，改善飛控減振安裝</td></tr>
+          <tr><td>只有 X 或只有 Y 高</td><td>飛控安裝問題（有電線壓住飛控），單軸減振效果差</td><td>重新固定飛控，確認四周無電線接觸</td></tr>
+          <tr><td>Z 軸高</td><td>螺旋槳彎曲（刀片損壞），電機垂直方向有間隙</td><td>更換螺旋槳，檢查電機安裝</td></tr>
+          <tr><td>懸停時正常，高速時高</td><td>機身氣動問題或在風中飛行</td><td>改善機身設計，避免在大風中飛行</td></tr>
+        </tbody>
+      </table>
+
+      <h3>減振改善措施</h3>
+      <ul>
+        <li>使用減振泡棉（如3M泡棉雙面膠）安裝飛控</li>
+        <li>使用矽膠減振球（Damping Ball）懸浮式安裝飛控</li>
+        <li>確認電機螺絲緊固，機架無鬆動</li>
+        <li>平衡螺旋槳（使用螺旋槳平衡器）</li>
+        <li>更換磨損的電機軸承</li>
+        <li>確認電線束不觸碰飛控</li>
+        <li>加固任何可能共振的機臂</li>
+      </ul>
+
+      <h3>加速度計原始值參考（舊版日誌）</h3>
+      <table>
+        <thead><tr><th>軸</th><th>正常範圍（m/s²）</th></tr></thead>
+        <tbody>
+          <tr><td>AccX</td><td>-3 ~ +3</td></tr>
+          <tr><td>AccY</td><td>-3 ~ +3</td></tr>
+          <tr><td>AccZ</td><td>-15 ~ -5</td></tr>
+        </tbody>
+      </table>
+
+      <div class="tip">振動問題解決後，請重新進行 AutoTune，好的減振效果通常能顯著提升調參結果。</div>
+    </div>
+  </section>
+
+  <!-- ===== FULL PARAM TABLE ===== -->
+  <section id="s13">
+    <div class="section-header">📋 13. 完整關鍵參數總表</div>
+    <div class="section-body">
+      <p>以下是本指南涉及的所有關鍵參數的完整速查表，可在 Mission Planner 的 <code>CONFIG → Full Parameter List</code> 中找到並修改。</p>
+
+      <h3>🖼️ 機架與電機基礎</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>常用值 / 範圍</th></tr></thead>
+        <tbody>
+          <tr><td><code>FRAME_CLASS</code></td><td>機架類別</td><td>1=四旋翼, 2=六旋翼, 3=八旋翼, 7=三旋翼</td></tr>
+          <tr><td><code>FRAME_TYPE</code></td><td>機架佈局</td><td>0=Plus(+), 1=X, 2=V, 3=H</td></tr>
+          <tr><td><code>MOT_PWM_MIN</code></td><td>ESC最小PWM</td><td>1000 us</td></tr>
+          <tr><td><code>MOT_PWM_MAX</code></td><td>ESC最大PWM</td><td>2000 us</td></tr>
+          <tr><td><code>MOT_PWM_TYPE</code></td><td>ESC通訊協議</td><td>0=PWM, 4=DShot150, 5=DShot300, 6=DShot600</td></tr>
+          <tr><td><code>MOT_SPIN_ARM</code></td><td>解鎖怠速比例</td><td>約 0.10 ~ 0.15（通過電機測試確認）</td></tr>
+          <tr><td><code>MOT_SPIN_MIN</code></td><td>最低推力比例</td><td>預設值通常適用，約 0.15</td></tr>
+          <tr><td><code>MOT_SPIN_MAX</code></td><td>最大推力比例</td><td>0.95</td></tr>
+          <tr><td><code>MOT_THST_HOVER</code></td><td>懸停推力比例</td><td>首飛設 0.25，飛後自動學習更新</td></tr>
+          <tr><td><code>MOT_THST_EXPO</code></td><td>推力指數（線性化）</td><td>5"=0.55, 10"=0.65, 20"=0.75</td></tr>
+          <tr><td><code>MOT_BAT_VOLT_MAX</code></td><td>電池最大電壓</td><td>4.2 × 電池節數</td></tr>
+          <tr><td><code>MOT_BAT_VOLT_MIN</code></td><td>電池最小電壓</td><td>3.3 × 電池節數</td></tr>
+          <tr><td><code>MOT_HOVER_LEARN</code></td><td>自動學習懸停油門</td><td>2（自動學習並保存）</td></tr>
+          <tr><td><code>MOT_OPTIONS</code></td><td>電機選項</td><td>0（預設）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>📡 遙控器 (RC)</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>常用值</th></tr></thead>
+        <tbody>
+          <tr><td><code>RC1_MIN / RC1_MAX</code></td><td>橫滾頻道範圍</td><td>約 1100 / 1900</td></tr>
+          <tr><td><code>RC2_MIN / RC2_MAX</code></td><td>俯仰頻道範圍</td><td>約 1100 / 1900</td></tr>
+          <tr><td><code>RC3_MIN / RC3_MAX</code></td><td>油門頻道範圍</td><td>約 1100 / 1900</td></tr>
+          <tr><td><code>RC4_MIN / RC4_MAX</code></td><td>偏航頻道範圍</td><td>約 1100 / 1900</td></tr>
+          <tr><td><code>RC1_REVERSED</code></td><td>橫滾頻道反向</td><td>0=正常, 1=反向</td></tr>
+          <tr><td><code>RC2_REVERSED</code></td><td>俯仰頻道反向</td><td>0=正常, 1=反向</td></tr>
+          <tr><td><code>FLTMODE_CH</code></td><td>飛行模式開關頻道</td><td>5（預設）</td></tr>
+          <tr><td><code>FLTMODE1~6</code></td><td>6個飛行模式開關位置對應模式</td><td>0=Stabilize, 2=AltHold, 5=Loiter, 6=RTL</td></tr>
+          <tr><td><code>RC7_OPTION ~ RC12_OPTION</code></td><td>輔助功能開關</td><td>17=AutoTune, 31=緊急停止, 153=解鎖/上鎖</td></tr>
+          <tr><td><code>RC1_DZ ~ RC4_DZ</code></td><td>搖桿死區</td><td>預設30，AutoTune不啟動時可增至50</td></tr>
+        </tbody>
+      </table>
+
+      <h3>🛡️ 故障保護 (Failsafe)</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>FS_THR_ENABLE</code></td><td>遙控失控保護動作</td><td>1=RTL, 3=Land, 4=SmartRTL或RTL</td></tr>
+          <tr><td><code>FS_THR_VALUE</code></td><td>失控觸發油門PWM閾值</td><td>比RC3_MIN低10但高於910</td></tr>
+          <tr><td><code>RC_FS_TIMEOUT</code></td><td>失控觸發延遲（秒）</td><td>1.0（預設）</td></tr>
+          <tr><td><code>FS_OPTIONS</code></td><td>失控保護選項（位元遮罩）</td><td>bit0=Auto模式繼續, bit3=降落中繼續</td></tr>
+          <tr><td><code>BATT_LOW_VOLT</code></td><td>低電壓警告閾值（V）</td><td>3.5 × 電池節數</td></tr>
+          <tr><td><code>BATT_CRT_VOLT</code></td><td>嚴重低電壓閾值（V）</td><td>3.3 × 電池節數</td></tr>
+          <tr><td><code>BATT_FS_LOW_ACT</code></td><td>低電壓觸發動作</td><td>2=RTL</td></tr>
+          <tr><td><code>BATT_FS_CRT_ACT</code></td><td>嚴重低電壓觸發動作</td><td>1=Land</td></tr>
+          <tr><td><code>BATT_ARM_VOLT</code></td><td>解鎖所需最低電壓</td><td>根據電池設定</td></tr>
+          <tr><td><code>BATT_ARM_MAH</code></td><td>解鎖所需最低剩餘電量（mAh）</td><td>根據電池容量設定</td></tr>
+          <tr><td><code>FS_GCS_ENABLE</code></td><td>地面站失聯保護</td><td>1=啟用</td></tr>
+          <tr><td><code>FS_EKF_ACTION</code></td><td>EKF失效動作</td><td>1=Land（預設）</td></tr>
+          <tr><td><code>FS_CRASH_CHECK</code></td><td>墜機偵測</td><td>1=禁用電機, 2=禁用電機並解鎖</td></tr>
+        </tbody>
+      </table>
+
+      <h3>🧭 AHRS / EKF</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>常用值</th></tr></thead>
+        <tbody>
+          <tr><td><code>AHRS_EKF_TYPE</code></td><td>使用的EKF類型</td><td>3=EKF3（推薦），2=EKF2</td></tr>
+          <tr><td><code>AHRS_ORIENTATION</code></td><td>飛控安裝方向</td><td>0=正常, 其他值見文件</td></tr>
+          <tr><td><code>EK3_ENABLE</code></td><td>啟用EKF3</td><td>1（啟用）</td></tr>
+          <tr><td><code>GPS_HDOP_GOOD</code></td><td>可接受的GPS HDOP值</td><td>2.0（預設，不建議升高）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>📐 INS 慣性導航濾波器</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>INS_ACCEL_FILTER</code></td><td>加速度計低通濾波器（Hz）</td><td>10</td></tr>
+          <tr><td><code>INS_GYRO_FILTER</code></td><td>陀螺儀低通濾波器（Hz）</td><td>5"槳=80, 10"槳=40, 20"槳=20</td></tr>
+          <tr><td><code>INS_LOG_BAT_MASK</code></td><td>FFT記錄遮罩</td><td>1（用於諧波濾波分析）</td></tr>
+          <tr><td><code>INS_HNTCH_ENABLE</code></td><td>動態諧波陷波濾波器開關</td><td>1（啟用）</td></tr>
+          <tr><td><code>INS_HNTCH_MODE</code></td><td>陷波頻率追蹤模式</td><td>1=油門, 3=RPM, 4=ESC遙測</td></tr>
+          <tr><td><code>INS_HNTCH_FREQ</code></td><td>陷波基本頻率（Hz）</td><td>根據FFT分析結果</td></tr>
+          <tr><td><code>INS_HNTCH_BW</code></td><td>陷波帶寬（Hz）</td><td>INS_HNTCH_FREQ ÷ 2</td></tr>
+          <tr><td><code>INS_HNTCH_ATT</code></td><td>陷波衰減（dB）</td><td>40</td></tr>
+          <tr><td><code>INS_HNTCH_HMNCS</code></td><td>諧波倍數遮罩</td><td>1=基頻, 3=基頻+2倍, 5=基+2+3倍</td></tr>
+        </tbody>
+      </table>
+
+      <h3>🎛️ ATC 姿態控制器（最重要的PID參數）</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>AutoTune前典型值</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATC_ANG_RLL_P</code></td><td>橫滾角度 P 增益</td><td>4.5（預設）</td></tr>
+          <tr><td><code>ATC_ANG_PIT_P</code></td><td>俯仰角度 P 增益</td><td>4.5（預設）</td></tr>
+          <tr><td><code>ATC_ANG_YAW_P</code></td><td>偏航角度 P 增益</td><td>4.5（預設）</td></tr>
+          <tr><td><code>ATC_RAT_RLL_P</code></td><td>橫滾速率 P 增益</td><td>0.135（預設）</td></tr>
+          <tr><td><code>ATC_RAT_RLL_I</code></td><td>橫滾速率 I 增益</td><td>0.135（預設）</td></tr>
+          <tr><td><code>ATC_RAT_RLL_D</code></td><td>橫滾速率 D 增益</td><td>0.0036（預設）</td></tr>
+          <tr><td><code>ATC_RAT_PIT_P</code></td><td>俯仰速率 P 增益</td><td>0.135（預設）</td></tr>
+          <tr><td><code>ATC_RAT_PIT_I</code></td><td>俯仰速率 I 增益</td><td>0.135（預設）</td></tr>
+          <tr><td><code>ATC_RAT_PIT_D</code></td><td>俯仰速率 D 增益</td><td>0.0036（預設）</td></tr>
+          <tr><td><code>ATC_RAT_YAW_P</code></td><td>偏航速率 P 增益</td><td>0.18（預設）</td></tr>
+          <tr><td><code>ATC_RAT_YAW_I</code></td><td>偏航速率 I 增益</td><td>0.018（預設）</td></tr>
+          <tr><td><code>ATC_RAT_YAW_D</code></td><td>偏航速率 D 增益</td><td>0（預設）</td></tr>
+          <tr><td><code>ATC_ACC_R_MAX</code></td><td>橫滾最大加速度（cdeg/s²）</td><td>10"=110000, 20"=50000, 30"=20000</td></tr>
+          <tr><td><code>ATC_ACC_P_MAX</code></td><td>俯仰最大加速度（cdeg/s²）</td><td>10"=110000, 20"=50000, 30"=20000</td></tr>
+          <tr><td><code>ATC_ACC_Y_MAX</code></td><td>偏航最大加速度（cdeg/s²）</td><td>10"=20000, 20"=10000, 30"=9000</td></tr>
+          <tr><td><code>ATC_RAT_RLL_FLTD</code></td><td>橫滾速率D項濾波器（Hz）</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_RLL_FLTT</code></td><td>橫滾速率目標濾波器（Hz）</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_PIT_FLTD</code></td><td>俯仰速率D項濾波器（Hz）</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_PIT_FLTT</code></td><td>俯仰速率目標濾波器（Hz）</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_RAT_YAW_FLTE</code></td><td>偏航速率誤差濾波器（Hz）</td><td>2</td></tr>
+          <tr><td><code>ATC_RAT_YAW_FLTT</code></td><td>偏航速率目標濾波器（Hz）</td><td>INS_GYRO_FILTER ÷ 2</td></tr>
+          <tr><td><code>ATC_THR_MIX_MAN</code></td><td>手動飛行油門/姿態混合比</td><td>首飛=0.1，調參後可提至0.5</td></tr>
+          <tr><td><code>ATC_THR_MIX_MAX</code></td><td>最大油門/姿態混合比</td><td>AutoTune後建議設0.9</td></tr>
+          <tr><td><code>ATC_INPUT_TC</code></td><td>飛手輸入時間常數（秒）</td><td>0.15（預設），過於敏感時增至0.25</td></tr>
+          <tr><td><code>ATC_ANGLE_MAX</code></td><td>最大傾斜角（厘度）</td><td>4500（45度，預設）</td></tr>
+          <tr><td><code>ATC_RATE_FF_ENAB</code></td><td>啟用速率前饋</td><td>AutoTune後自動設定</td></tr>
+        </tbody>
+      </table>
+
+      <h3>📍 PSC 位置/速度控制器</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>PSC_D_ACC_P</code></td><td>垂直加速度P增益（Copter 4.6+）</td><td>0.1 × MOT_THST_HOVER</td></tr>
+          <tr><td><code>PSC_D_ACC_I</code></td><td>垂直加速度I增益（Copter 4.6+）</td><td>0.2 × MOT_THST_HOVER</td></tr>
+          <tr><td><code>PSC_D_POS_P</code></td><td>垂直位置P增益（Copter 4.6+）</td><td>預設，AltHold振蕩時降低50%</td></tr>
+          <tr><td><code>PSC_D_VEL_P</code></td><td>垂直速度P增益（Copter 4.6+）</td><td>預設，AltHold振蕩時降低50%</td></tr>
+          <tr><td><code>PILOT_SPD_UP</code></td><td>飛手手動上升速度（cm/s）</td><td>250（預設）</td></tr>
+          <tr><td><code>PILOT_SPD_DN</code></td><td>飛手手動下降速度（cm/s）</td><td>150（預設）</td></tr>
+          <tr><td><code>PILOT_ACC_Z</code></td><td>飛手垂直加速度（cm/s²）</td><td>250（預設）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>🤖 AutoTune 參數</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>AUTOTUNE_AXES</code></td><td>調參軸選擇（位元遮罩）</td><td>7=同時調Roll+Pitch+Yaw，15=全部四軸</td></tr>
+          <tr><td><code>AUTOTUNE_AGGR</code></td><td>調參積極性</td><td>0.05~0.10，預設0.1</td></tr>
+          <tr><td><code>AUTOTUNE_MIN_D</code></td><td>D增益最小值</td><td>0.001（預設）</td></tr>
+          <tr><td><code>AUTOTUNE_GMBK</code></td><td>穩定裕量回退百分比</td><td>25（預設，減少最終增益25%）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>📝 日誌記錄</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>LOG_BITMASK</code></td><td>日誌記錄內容遮罩</td><td>預設值，分析振動時可加入IMU</td></tr>
+          <tr><td><code>LOG_DISARMED</code></td><td>未解鎖時也記錄日誌</td><td>0（預設），調試時可設1</td></tr>
+          <tr><td><code>INS_LOG_BAT_MASK</code></td><td>FFT批次採樣記錄</td><td>0=停用, 1=第一個IMU（陷波濾波分析用）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>🔒 解鎖安全</h3>
+      <table>
+        <thead><tr><th>參數名稱</th><th>說明</th><th>建議值</th></tr></thead>
+        <tbody>
+          <tr><td><code>ARMING_CHECK</code></td><td>解鎖前安全檢查項目（位元遮罩）</td><td>1（全部檢查，預設，不建議關閉）</td></tr>
+          <tr><td><code>ARMING_SKIPCHK</code></td><td>跳過特定安全檢查（位元遮罩）</td><td>0（預設，不跳過）</td></tr>
+          <tr><td><code>ARMING_NEED_LOC</code></td><td>解鎖前需要GPS定位</td><td>1（建議啟用，需Loiter/RTL時必須）</td></tr>
+          <tr><td><code>BRD_SAFETY_DEFLT</code></td><td>安全按鈕預設狀態</td><td>1=上電需按安全鈕, 0=無需安全鈕</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== QUICK REFERENCE ===== -->
+  <section id="s14">
+    <div class="section-header">⚡ 14. 快速故障排除指南</div>
+    <div class="section-body">
+
+      <h3>飛行問題快速診斷</h3>
+      <table>
+        <thead><tr><th>症狀</th><th>可能原因</th><th>解決方案</th></tr></thead>
+        <tbody>
+          <tr><td>起飛後飛行器快速旋轉</td><td>電機順序或旋轉方向錯誤，FRAME_TYPE設定錯誤</td><td>重新確認電機接線和旋轉方向，確認FRAME_CLASS和FRAME_TYPE正確</td></tr>
+          <tr><td>飛行器抖動/振盪（Roll/Pitch）</td><td>PID增益過高，振動過大</td><td>將ATC_RAT_RLL/PIT的P/I/D各降50%，檢查並改善振動</td></tr>
+          <tr><td>AltHold上下振蕩</td><td>高度控制器增益過高</td><td>降低PSC_D_POS_P和PSC_D_VEL_P各50%</td></tr>
+          <tr><td>飛行器一直漂移</td><td>水平校準不正確，羅盤偏差</td><td>重新校準加速度計（Calibrate Level），重新校準羅盤</td></tr>
+          <tr><td>Loiter模式定點不穩</td><td>GPS信號差，振動過大，羅盤干擾</td><td>改善GPS天線位置，降低振動，重新校準羅盤</td></tr>
+          <tr><td>AutoTune不開始抖動</td><td>搖桿未精確置中，死區太小</td><td>增大RC1~RC4的DZ值至50，確認油門搖桿在中位</td></tr>
+          <tr><td>電機起轉不一致</td><td>ESC未正確校準</td><td>重新進行ESC校準</td></tr>
+          <tr><td>飛行器對遙控反應遲鈍</td><td>PID增益過低，輸入時間常數太大</td><td>增加ATC_RAT系列P增益，降低ATC_INPUT_TC至0.15</td></tr>
+          <tr><td>RTL高度不正確</td><td>RTL_ALT設定問題</td><td>設定RTL_ALT為返航爬升高度（厘米），如2000=20m</td></tr>
+          <tr><td>飛行器落地反彈</td><td>LAND_SPEED設定過快</td><td>降低LAND_SPEED（預設50cm/s），增加LAND_REPOSITION</td></tr>
+        </tbody>
+      </table>
+
+      <h3>LED 狀態燈參考（Pixhawk系列）</h3>
+      <table>
+        <thead><tr><th>LED狀態</th><th>含義</th></tr></thead>
+        <tbody>
+          <tr><td>紅藍交替閃爍</td><td>初始化/陀螺儀校準中（保持靜止）</td></tr>
+          <tr><td>黃色閃爍</td><td>Pre-arm 安全檢查失敗（查看GCS錯誤訊息）</td></tr>
+          <tr><td>綠色閃爍</td><td>GPS已鎖定，待命解鎖</td></tr>
+          <tr><td>藍色閃爍</td><td>已解鎖但無GPS鎖定</td></tr>
+          <tr><td>綠色常亮</td><td>已解鎖（Stabilize/AltHold等非GPS模式）</td></tr>
+          <tr><td>白色閃爍</td><td>安全按鈕等待按下</td></tr>
+          <tr><td>紅色常亮</td><td>安全按鈕已啟動，可解鎖</td></tr>
+          <tr><td>紅色閃爍快速</td><td>已上鎖（Disarmed）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== SUMMARY ===== -->
+  <section id="s15">
+    <div class="section-header">✅ 15. 完整調參流程總結</div>
+    <div class="section-body">
+      <div class="highlight" style="background:#e8f5e9; border-left:5px solid #2e7d32; padding:20px; border-radius:6px;">
+        <h3 style="color:#2e7d32; margin-bottom:16px;">🏁 從零到首飛完成的完整檢查清單</h3>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">📦 階段一：硬體確認（已完成）</h4>
+        <ul class="checklist">
+          <li>機架組裝完成，螺絲緊固</li>
+          <li>電機安裝方向正確，接線完成</li>
+          <li>ESC接線到飛控對應輸出</li>
+          <li>接收機接線完成並可供電</li>
+          <li>GPS/羅盤安裝在最高點，遠離電機/ESC</li>
+          <li>電源模組安裝，電壓/電流感測器設定</li>
+        </ul>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">🔧 階段二：軟體基礎設定</h4>
+        <ul class="checklist">
+          <li>刷入適合機架的ArduCopter固件</li>
+          <li>設定 FRAME_CLASS 和 FRAME_TYPE</li>
+          <li>ESC校準完成（PWM協議）或跳過（DShot/CAN）</li>
+          <li>驗證電機旋轉方向和編號正確</li>
+          <li>遙控校準完成（所有頻道最小/最大/微調值記錄）</li>
+          <li>加速度計六面校準完成</li>
+          <li>羅盤校準完成（戶外進行）</li>
+          <li>飛行模式設定（Stabilize/AltHold/Loiter/RTL）</li>
+          <li>故障保護設定（RC failsafe + 電池failsafe）</li>
+          <li>測試故障保護功能</li>
+        </ul>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">⚙️ 階段三：調參前參數設定</h4>
+        <ul class="checklist">
+          <li>MOT_BAT_VOLT_MAX/MIN 設定（電池補償）</li>
+          <li>MOT_THST_EXPO 設定（推力指數）</li>
+          <li>MOT_SPIN_ARM/MIN/MAX 設定</li>
+          <li>MOT_THST_HOVER = 0.25（首飛安全值）</li>
+          <li>MOT_HOVER_LEARN = 2（自動學習）</li>
+          <li>INS_GYRO_FILTER 依槳葉尺寸設定</li>
+          <li>INS_ACCEL_FILTER = 10</li>
+          <li>ATC_ACC_R/P/Y_MAX 依槳葉尺寸設定</li>
+          <li>ATC_RAT_RLL/PIT_FLTD/FLTT 設定（= GYRO_FILTER ÷ 2）</li>
+          <li>ATC_RAT_YAW_FLTE = 2，FLTT = GYRO_FILTER ÷ 2</li>
+          <li>ATC_THR_MIX_MAN = 0.1</li>
+          <li>設定緊急停止電機開關</li>
+        </ul>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">🛫 階段四：首次調參飛行</h4>
+        <ul class="checklist">
+          <li>無螺旋槳狀態測試電機方向和編號</li>
+          <li>安裝螺旋槳</li>
+          <li>Stabilize 模式，緩慢起飛，觀察振蕩</li>
+          <li>如振蕩：所有ATC_RAT PID降低50%，重複直到穩定</li>
+          <li>穩定懸停後：切換到AltHold測試，懸停30秒讓MOT_THST_HOVER自動更新</li>
+          <li>設定PSC_D_ACC_P/I（基於學習到的MOT_THST_HOVER）</li>
+          <li>記錄INS_LOG_BAT_MASK=1，懸停30秒做FFT分析</li>
+          <li>設定諧波陷波濾波器（INS_HNTCH_*參數）</li>
+        </ul>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">🤖 階段五：AutoTune</h4>
+        <ul class="checklist">
+          <li>設定AUTOTUNE_AXES（建議先做1+2=Roll+Pitch）</li>
+          <li>設定AUTOTUNE_AGGR = 0.1</li>
+          <li>設定AutoTune輔助開關（RCx_OPTION = 17）</li>
+          <li>在無風天氣、空曠場地執行AutoTune</li>
+          <li>AltHold模式，啟動AutoTune，等待完成</li>
+          <li>測試新PID增益，滿意後上鎖保存</li>
+          <li>若需要：調整ATC_ANG_*_P, ATC_THR_MIX_MAX等後調參數</li>
+          <li>最後設定偏航軸AutoTune（AUTOTUNE_AXES = 4）</li>
+        </ul>
+
+        <h4 style="color:#1565c0; margin:12px 0 6px;">🏆 階段六：完成與驗證</h4>
+        <ul class="checklist">
+          <li>在所有飛行模式下測試飛行性能</li>
+          <li>測試RTL和自動降落功能</li>
+          <li>測試故障保護觸發</li>
+          <li>記錄最終參數並備份</li>
+          <li>記錄飛行日誌分析振動和性能</li>
+        </ul>
+      </div>
+
+      <div class="warn" style="margin-top:20px;">
+        <strong>⚠️ 重要安全提醒：</strong>
+        <ul>
+          <li>任何重大硬體改動後（更換電機、電池、槳葉）都需要重新調參</li>
+          <li>每次飛行前執行 Pre-arm 安全檢查，確認所有項目通過</li>
+          <li>在新環境或長時間未飛行後重新校準羅盤</li>
+          <li>不要在大風、雨天或能見度不良時飛行</li>
+          <li>始終保持飛行器在視線範圍內</li>
+          <li>AutoTune 飛行時請移除所有攝影機和雲台</li>
+          <li>第一次嘗試新飛行模式前，先在模擬器中練習</li>
+        </ul>
+      </div>
+
+      <div class="tip" style="margin-top:16px;">
+        <strong>💡 備份參數的方法：</strong><br>
+        在 Mission Planner 中，進入 <code>CONFIG → Full Parameter List</code>，點擊右側的 <strong>Save to file</strong> 按鈕，將所有參數儲存為 .param 檔案。調參完成後務必備份一份，日後可隨時恢復。
+      </div>
+
+      <div class="note" style="margin-top:16px;">
+        <strong>📖 延伸閱讀（ArduPilot 官方文件）：</strong>
+        <ul>
+          <li><a href="https://ardupilot.org/copter/docs/tuning-process-instructions.html" target="_blank">Tuning Process Instructions</a></li>
+          <li><a href="https://ardupilot.org/copter/docs/setting-up-for-tuning.html" target="_blank">Setting the Aircraft Up for Tuning</a></li>
+          <li><a href="https://ardupilot.org/copter/docs/initial-tuning-flight.html" target="_blank">Initial Tuning Flight</a></li>
+          <li><a href="https://ardupilot.org/copter/docs/autotune.html" target="_blank">AutoTune</a></li>
+          <li><a href="https://ardupilot.org/copter/docs/common-measuring-vibration.html" target="_blank">Measuring Vibration</a></li>
+          <li><a href="https://ardupilot.org/dev/docs/sitl-simulator-software-in-the-loop.html" target="_blank">SITL Simulator</a></li>
+          <li><a href="https://ardupilot.org/copter/docs/common-prearm-safety-checks.html" target="_blank">Pre-Arm Safety Checks</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</div><!-- end .wrapper -->
+
+<footer>
+  <p>🚁 <strong>ArduPilot Copter 完整設置與調參指南</strong> — 中文版</p>
+  <p style="margin-top:6px; opacity:.8;">基於 ArduPilot 官方文件整理編制 | 適用於 ArduCopter 4.x | <a href="https://ardupilot.org/copter/" target="_blank" style="color:rgba(255,255,255,.7);">ardupilot.org/copter</a></p>
+  <p style="margin-top:4px; opacity:.6; font-size:.8em;">本指南僅供參考，飛行安全由飛手自行負責。請遵守當地無人機法規。</p>
+</footer>
+
+</body>
+</html>
